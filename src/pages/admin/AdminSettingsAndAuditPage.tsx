@@ -60,6 +60,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
   // Service modal
   const [srvOpen, setSrvOpen] = useState(false);
   const [srvId, setSrvId] = useState('');
+  const [srvSlug, setSrvSlug] = useState('');
   const [srvName, setSrvName] = useState('');
   const [srvCategory, setSrvCategory] = useState('IMPLEMENTATION');
   const [srvSummary, setSrvSummary] = useState('');
@@ -170,6 +171,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
   const openServiceModal = (srv?: ServiceOffering) => {
     if (srv) {
       setSrvId(srv.service_id);
+      setSrvSlug(srv.slug || '');
       setSrvName(srv.name);
       setSrvCategory(srv.category);
       setSrvSummary(srv.summary);
@@ -185,6 +187,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
       setSrvPublic(srv.is_public);
     } else {
       setSrvId('');
+      setSrvSlug('');
       setSrvName('');
       setSrvCategory('IMPLEMENTATION');
       setSrvSummary('');
@@ -202,6 +205,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
     try {
       await api.saveService({
         service_id: srvId || undefined,
+        slug: srvSlug || undefined,
         name: srvName,
         category: srvCategory,
         summary: srvSummary,
