@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Calendar,
+  Compass,
   Copy,
   LifeBuoy,
   Play,
@@ -21,7 +22,9 @@ import {
 } from '../../components/UI';
 import type { Prospect, QuotaStatus, SupportTicket } from '../../types';
 
-export const AutomationAndAIPage: React.FC = () => {
+export const AutomationAndAIPage: React.FC<{ onNavigate?: (route: string) => void }> = ({
+  onNavigate,
+}) => {
   const { isAdmin } = useAuth();
   const toast = useToast();
 
@@ -60,14 +63,21 @@ export const AutomationAndAIPage: React.FC = () => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [dash, pipe] = await Promise.all([
+      // Use listProspects() directly to guarantee all prospects are retrieved
+      const [dash, prospectsRes, pipe] = await Promise.all([
         api.getAdminDashboardData(),
+        api.listProspects(),
         api.listPipelineAndDelivery(),
       ]);
+
       setQuotas(dash.quotas);
-      setProspects(pipe.prospects || []);
+      const allProspects = prospectsRes.prospects || [];
+      setProspects(allProspects);
       setTickets(pipe.tickets || []);
-      setSelectedProspectId((prev) => prev || pipe.prospects?.[0]?.prospect_id || '');
+
+      if (allProspects.length > 0) {
+        setSelectedProspectId((prev) => prev || allProspects[0].prospect_id);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load automation workspace.');
     } finally {
@@ -111,7 +121,10 @@ export const AutomationAndAIPage: React.FC = () => {
   };
 
   const handleDraftOutreach = async () => {
-    if (!selectedProspectId) return;
+    if (!selectedProspectId) {
+      toast.warning('Please select a prospect from the dropdown first.');
+      return;
+    }
     setDraftingOutreach(true);
     try {
       const res = await api.draftOutreach(selectedProspectId);
@@ -164,6 +177,8 @@ export const AutomationAndAIPage: React.FC = () => {
 
   if (loading) return <LoadingState label="Loading Automation Centre & AI Desk..." />;
   if (errorMsg) return <ErrorBanner message={errorMsg} onRetry={() => void loadData()} />;
+
+  const selectedProspect = prospects.find((p) => p.prospect_id === selectedProspectId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -230,39 +245,92 @@ export const AutomationAndAIPage: React.FC = () => {
             <Sparkles size={18} color="var(--violet-700)" />
             <h3 style={{ margin: 0 }}>AI Outreach Assistant (Human-Reviewed)</h3>
           </div>
-          <p className="text-xs text-muted">
-            Drafts personalised outreach citing ONLY verified observations and open questions for
+          <p className="text-xs text-muted" style={{ marginBottom: '1rem' }}>
+            Drafts personalised outreach citing ONLY verified observations and open diagnostic questions for
             assumptions. Nothing is ever auto-sent without human review.
           </p>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="ai-pro">Select Prospect</label>
-            <select
-              id="ai-pro"
-              className="form-select"
-              value={selectedProspectId}
-              onChange={(e) => setSelectedProspectId(e.target.value)}
-            >
-              {prospects.map((p) => (
-                <option key={p.prospect_id} value={p.prospect_id}>
-                  {p.company_name} (Fit {p.opportunity_fit_score} / Conf {p.evidence_confidence_score})
-                </option>
-              ))}
-            </select>
-          </div>
+          {prospects.length === 0 ? (
+            <div className="card card-body" style={{ background: 'var(--surface-subtle)', textAlign: 'center', padding: '1.5rem 1rem' }}>
+              <Compass size={24} color="var(--brand-600)" style={{ margin: '0 auto 8px' }} />
+              <strong className="text-sm" style={{ display: 'block', marginBottom: 4 }}>
+                No Prospects Discovered Yet
+              </strong>
+              <p className="text-xs text-muted" style={{ marginBottom: '1rem' }}>
+                Discover or add target businesses in Prospect Intelligence first to populate this outreach assistant.
+              </p>
+              {onNavigate && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onNavigate('/admin/prospects')}
+                >
+                  Go to Prospect Intelligence
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="ai-pro">
+                  Select Prospect ({prospects.length} available)
+                </label>
+                <select
+                  id="ai-pro"
+                  className="form-select"
+                  value={selectedProspectId}
+                  onChange={(e) => {
+                    setSelectedProspectId(e.target.value);
+                    setOutreachDraft(null);
+                  }}
+                >
+                  <option value="">-- Choose a target business --</option>
+                  {prospects.map((p) => (
+                    <option key={p.prospect_id} value={p.prospect_id}>
+                      {p.company_name} — {p.industry} (Fit: {p.opportunity_fit_score} | Conf: {p.evidence_confidence_score})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={draftingOutreach || !selectedProspectId}
-            onClick={() => void handleDraftOutreach()}
-            style={{ marginBottom: '1rem' }}
-          >
-            <Sparkles size={14} /> {draftingOutreach ? 'Drafting...' : 'Generate Outreach Draft'}
-          </button>
+              {selectedProspect && (
+                <div
+                  className="card card-body"
+                  style={{
+                    background: 'var(--surface-subtle)',
+                    padding: '0.75rem',
+                    marginBottom: '1rem',
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <strong>{selectedProspect.company_name}</strong>
+                    <StatusPill status={selectedProspect.pipeline_stage} />
+                  </div>
+                  <div className="text-muted">
+                    {selectedProspect.website_url || 'No website logged'} • Location: {selectedProspect.location || 'Remote'}
+                  </div>
+                  <div className="mono text-xs" style={{ marginTop: 4, display: 'flex', gap: '1rem' }}>
+                    <span>Fit Score: <strong>{selectedProspect.opportunity_fit_score}/100</strong></span>
+                    <span>Confidence: <strong>{selectedProspect.evidence_confidence_score}/100</strong></span>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={draftingOutreach || !selectedProspectId}
+                onClick={() => void handleDraftOutreach()}
+                style={{ marginBottom: '1rem' }}
+              >
+                <Sparkles size={14} /> {draftingOutreach ? 'Drafting from Evidence...' : 'Generate Outreach Draft'}
+              </button>
+            </>
+          )}
 
           {outreachDraft && (
-            <div className="card card-body" style={{ background: 'var(--surface-subtle)' }}>
+            <div className="card card-body" style={{ background: 'var(--surface-subtle)', marginTop: '0.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                 <span className="badge badge-ai">{outreachDraft.source}</span>
                 <button
