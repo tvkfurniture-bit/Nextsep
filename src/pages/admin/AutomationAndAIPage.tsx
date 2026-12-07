@@ -67,15 +67,13 @@ export const AutomationAndAIPage: React.FC = () => {
       setQuotas(dash.quotas);
       setProspects(pipe.prospects || []);
       setTickets(pipe.tickets || []);
-      if (pipe.prospects?.[0] && !selectedProspectId) {
-        setSelectedProspectId(pipe.prospects[0].prospect_id);
-      }
+      setSelectedProspectId((prev) => prev || pipe.prospects?.[0]?.prospect_id || '');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load automation workspace.');
     } finally {
       setLoading(false);
     }
-  }, [selectedProspectId]);
+  }, []);
 
   useEffect(() => {
     void loadData();
