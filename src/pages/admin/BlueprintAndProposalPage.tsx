@@ -10,7 +10,11 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { calculateDeterministicTotals, formatCurrency } from '../../config/constants';
+import {
+  calculateDeterministicTotals,
+  formatCurrency,
+  MAJOR_CURRENCIES,
+} from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
@@ -62,6 +66,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
   // Proposal builder modal
   const [propBp, setPropBp] = useState<GrowthBlueprint | null>(null);
   const [propClientOrgId, setPropClientOrgId] = useState('');
+  const [propCurrency, setPropCurrency] = useState('USD');
   const [propItems, setPropItems] = useState<EditableLineItem[]>([]);
   const [propDiscount, setPropDiscount] = useState(0);
   const [propTaxRate, setPropTaxRate] = useState(0);
@@ -140,6 +145,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
   const openCreateProposal = (bp: GrowthBlueprint) => {
     setPropBp(bp);
     setPropClientOrgId(bp.client_org_id || '');
+    setPropCurrency('USD');
     let matchedIds: string[] = [];
     try {
       matchedIds = JSON.parse(bp.matched_service_ids || '[]');
@@ -185,12 +191,13 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
       await api.createProposal({
         blueprint_id: propBp.blueprint_id,
         client_org_id: propClientOrgId,
+        currency: propCurrency,
         line_items: propItems,
         discount_amount: propDiscount,
         tax_rate: propTaxRate,
         valid_days: propValidDays,
       });
-      toast.success('Proposal created in PENDING_APPROVAL state.');
+      toast.success(`Proposal created in ${propCurrency} (Pending Human Approval).`);
       setPropBp(null);
       await loadData();
     } catch (err) {
@@ -237,8 +244,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
         <div>
           <h2 style={{ margin: 0 }}>Growth Blueprints &amp; Commercial Proposals</h2>
           <div className="text-xs text-muted">
-            Human review governs blueprint sharing, deterministic pricing, Drive export, and client
-            dispatch.
+            Human review governs blueprint sharing, deterministic multi-currency pricing, Drive export, and client dispatch.
           </div>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadData()}>
@@ -462,7 +468,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
         )}
       </Modal>
 
-      {/* Deterministic Proposal Builder Modal */}
+      {/* Deterministic Multi-Currency Proposal Builder Modal */}
       <Modal
         open={Boolean(propBp)}
         onClose={() => setPropBp(null)}
@@ -471,13 +477,28 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
       >
         {propBp && (
           <form onSubmit={handleCreateProposal}>
-            <div className="grid-2">
+            <div className="grid-3">
               <div className="form-group">
-                <label className="form-label" htmlFor="p-org">Client Organisation (For Portal Access)</label>
+                <label className="form-label" htmlFor="p-org">Client Organisation</label>
                 <select id="p-org" className="form-select" value={propClientOrgId} onChange={(e) => setPropClientOrgId(e.target.value)}>
-                  <option value="">-- Provision new Client Org on acceptance --</option>
+                  <option value="">-- Provision new on acceptance --</option>
                   {clients.map((c) => (
                     <option key={c.org_id} value={c.org_id}>{c.company_name} ({c.primary_email})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="p-curr">Currency</label>
+                <select
+                  id="p-curr"
+                  className="form-select mono"
+                  value={propCurrency}
+                  onChange={(e) => setPropCurrency(e.target.value)}
+                >
+                  {MAJOR_CURRENCIES.map((curr) => (
+                    <option key={curr.code} value={curr.code}>
+                      {curr.code} ({curr.symbol}) — {curr.name}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -488,7 +509,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <strong className="text-sm">Line Items (Deterministic)</strong>
+              <strong className="text-sm">Line Items (Deterministic in {propCurrency})</strong>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -553,7 +574,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
 
             <div className="grid-2">
               <div className="form-group">
-                <label className="form-label" htmlFor="p-disc">Discount Amount (USD)</label>
+                <label className="form-label" htmlFor="p-disc">Discount Amount ({propCurrency})</label>
                 <input id="p-disc" type="number" min={0} step="0.01" className="form-input mono" value={propDiscount} onChange={(e) => setPropDiscount(Number(e.target.value))} />
               </div>
               <div className="form-group">
@@ -566,16 +587,16 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
               <ErrorBanner message={liveTotals.error} />
             ) : (
               <div className="info-banner mono text-sm">
-                Subtotal: {formatCurrency(liveTotals.subtotal)} | Discount: -
-                {formatCurrency(liveTotals.discount_amount)} | Tax: {formatCurrency(liveTotals.tax_amount)} |{' '}
-                <strong>Total: {formatCurrency(liveTotals.total_amount)}</strong>
+                Subtotal: {formatCurrency(liveTotals.subtotal, propCurrency)} | Discount: -
+                {formatCurrency(liveTotals.discount_amount, propCurrency)} | Tax: {formatCurrency(liveTotals.tax_amount, propCurrency)} |{' '}
+                <strong>Total: {formatCurrency(liveTotals.total_amount, propCurrency)}</strong>
               </div>
             )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setPropBp(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={'error' in liveTotals}>
-                Create Proposal (Pending Human Approval)
+                Create Proposal ({propCurrency})
               </button>
             </div>
           </form>
@@ -591,7 +612,7 @@ export const BlueprintAndProposalPage: React.FC<{ onNavigate: (route: string) =>
         {sendingProp && (
           <form onSubmit={handleSendProposal}>
             <p className="text-sm text-muted">
-              This will email the approved proposal link and Google Drive document to the prospect
+              This will email the approved proposal link ({formatCurrency(sendingProp.total_amount, sendingProp.currency)}) and Google Drive document to the prospect
               using your Google account's free Gmail quota.
             </p>
             <div className="form-group">
