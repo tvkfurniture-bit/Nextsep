@@ -117,6 +117,9 @@ export const HeroMediaCarousel: React.FC<HeroMediaCarouselProps> = ({
 }) => {
   const activeSlides = slides && slides.length > 0 ? slides : DEFAULT_HERO_SLIDES;
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const scrollTimeoutRef = useRef<number | null>(null);
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [playingVideoSlideId, setPlayingVideoSlideId] = useState<string | null>(null);
@@ -127,12 +130,22 @@ export const HeroMediaCarousel: React.FC<HeroMediaCarouselProps> = ({
       const clamped = ((index % activeSlides.length) + activeSlides.length) % activeSlides.length;
       setActiveIndex(clamped);
       setPlayingVideoSlideId(null);
+
       if (viewportRef.current) {
+        isProgrammaticScrollRef.current = true;
         viewportRef.current.scrollTo({
           left: clamped * viewportRef.current.clientWidth,
           behavior: 'smooth',
         });
+
+        if (scrollTimeoutRef.current) {
+          window.clearTimeout(scrollTimeoutRef.current);
+        }
+        scrollTimeoutRef.current = window.setTimeout(() => {
+          isProgrammaticScrollRef.current = false;
+        }, 450);
       }
+
       if (onActiveSlideChange && activeSlides[clamped]) {
         onActiveSlideChange(activeSlides[clamped]);
       }
@@ -140,9 +153,8 @@ export const HeroMediaCarousel: React.FC<HeroMediaCarouselProps> = ({
     [activeSlides, onActiveSlideChange]
   );
 
-  // Sync active index when user swipes or scrolls horizontally
   const handleScroll = () => {
-    if (!viewportRef.current) return;
+    if (isProgrammaticScrollRef.current || !viewportRef.current) return;
     const width = viewportRef.current.clientWidth || 1;
     const idx = Math.round(viewportRef.current.scrollLeft / width);
     if (idx !== activeIndex && idx >= 0 && idx < activeSlides.length) {
@@ -154,7 +166,12 @@ export const HeroMediaCarousel: React.FC<HeroMediaCarouselProps> = ({
     }
   };
 
-  // Pause auto-advance while watching a YouTube video or manually paused
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     if (!autoPlay || playingVideoSlideId || activeSlides.length <= 1) return;
     const timer = window.setInterval(() => {
