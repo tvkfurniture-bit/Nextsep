@@ -45,6 +45,39 @@ export function setConfiguredApiUrl(url: string): void {
   }
 }
 
+/**
+ * All Major Global Currencies Supported Across Audits, Blueprints, Proposals & Invoices
+ */
+export interface CurrencyOption {
+  code: string;
+  symbol: string;
+  name: string;
+  locale: string;
+}
+
+export const MAJOR_CURRENCIES: CurrencyOption[] = [
+  { code: 'USD', symbol: '$', name: 'US Dollar', locale: 'en-US' },
+  { code: 'EUR', symbol: '€', name: 'Euro', locale: 'de-DE' },
+  { code: 'GBP', symbol: '£', name: 'British Pound', locale: 'en-GB' },
+  { code: 'JPY', symbol: '¥', name: 'Japanese Yen', locale: 'ja-JP' },
+  { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', locale: 'en-AU' },
+  { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', locale: 'en-CA' },
+  { code: 'CHF', symbol: 'CHF', name: 'Swiss Franc', locale: 'de-CH' },
+  { code: 'CNY', symbol: '¥', name: 'Chinese Yuan', locale: 'zh-CN' },
+  { code: 'INR', symbol: '₹', name: 'Indian Rupee', locale: 'en-IN' },
+  { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar', locale: 'en-SG' },
+  { code: 'HKD', symbol: 'HK$', name: 'Hong Kong Dollar', locale: 'zh-HK' },
+  { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar', locale: 'en-NZ' },
+  { code: 'AED', symbol: 'AED', name: 'UAE Dirham', locale: 'ar-AE' },
+  { code: 'SAR', symbol: 'SAR', name: 'Saudi Riyal', locale: 'ar-SA' },
+  { code: 'SEK', symbol: 'kr', name: 'Swedish Krona', locale: 'sv-SE' },
+  { code: 'NOK', symbol: 'kr', name: 'Norwegian Krone', locale: 'nb-NO' },
+  { code: 'BRL', symbol: 'R$', name: 'Brazilian Real', locale: 'pt-BR' },
+  { code: 'MXN', symbol: 'MX$', name: 'Mexican Peso', locale: 'es-MX' },
+  { code: 'ZAR', symbol: 'R', name: 'South African Rand', locale: 'en-ZA' },
+  { code: 'KRW', symbol: '₩', name: 'South Korean Won', locale: 'ko-KR' },
+];
+
 export const PUBLIC_NAV_LINKS = [
   { label: 'Home', route: '/' },
   { label: 'About', route: '/about' },
@@ -282,17 +315,25 @@ export const DEFAULT_PUBLIC_SERVICES: ServiceOffering[] = [
   },
 ];
 
-export function formatCurrency(amount: number, currency = 'USD'): string {
+/**
+ * Deterministically formats any major global currency using standard Intl formatting
+ */
+export function formatCurrency(amount: number, currencyCode = 'USD'): string {
   const num = Number(amount) || 0;
+  const code = (currencyCode || 'USD').toUpperCase().trim();
+  const matched = MAJOR_CURRENCIES.find((c) => c.code === code);
+  const locale = matched ? matched.locale : 'en-US';
+
   try {
-    return new Intl.NumberFormat('en-US', {
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency: currency || 'USD',
+      currency: code,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(num);
   } catch {
-    return `${currency} ${num.toFixed(2)}`;
+    const symbol = matched ? matched.symbol : code;
+    return `${symbol} ${num.toFixed(2)}`;
   }
 }
 
