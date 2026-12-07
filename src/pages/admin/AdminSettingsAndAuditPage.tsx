@@ -12,7 +12,12 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ALL_PILLARS, formatCurrency, PILLAR_META } from '../../config/constants';
+import {
+  ALL_PILLARS,
+  formatCurrency,
+  MAJOR_CURRENCIES,
+  PILLAR_META,
+} from '../../config/constants';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { api, type AdminSettingsData } from '../../services/api';
@@ -64,6 +69,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
   const [srvName, setSrvName] = useState('');
   const [srvCategory, setSrvCategory] = useState('IMPLEMENTATION');
   const [srvSummary, setSrvSummary] = useState('');
+  const [srvCurrency, setSrvCurrency] = useState('USD');
   const [srvPrice, setSrvPrice] = useState(1000);
   const [srvModel, setSrvModel] = useState('FIXED');
   const [srvDays, setSrvDays] = useState(14);
@@ -175,6 +181,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
       setSrvName(srv.name);
       setSrvCategory(srv.category);
       setSrvSummary(srv.summary);
+      setSrvCurrency(srv.currency || 'USD');
       setSrvPrice(srv.base_price);
       setSrvModel(srv.pricing_model);
       setSrvDays(srv.duration_days);
@@ -191,6 +198,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
       setSrvName('');
       setSrvCategory('IMPLEMENTATION');
       setSrvSummary('');
+      setSrvCurrency('USD');
       setSrvPrice(1000);
       setSrvModel('FIXED');
       setSrvDays(14);
@@ -209,6 +217,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
         name: srvName,
         category: srvCategory,
         summary: srvSummary,
+        currency: srvCurrency,
         base_price: srvPrice,
         pricing_model: srvModel,
         duration_days: srvDays,
@@ -216,7 +225,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
         is_public: srvPublic,
         is_active: true,
       });
-      toast.success('Service saved.');
+      toast.success(`Service saved (${srvCurrency}).`);
       setSrvOpen(false);
       await loadData();
       await refreshPublicData();
@@ -618,7 +627,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Service Modal */}
+      {/* Multi-Currency Service Modal */}
       <Modal open={srvOpen} onClose={() => setSrvOpen(false)} title={srvId ? 'Edit Service' : 'Create Service'}>
         <form onSubmit={handleSaveService}>
           <div className="grid-2">
@@ -637,9 +646,24 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
               </select>
             </div>
           </div>
-          <div className="grid-3">
+          <div className="grid-4">
             <div className="form-group">
-              <label className="form-label" htmlFor="s-price">Base Price (USD)</label>
+              <label className="form-label" htmlFor="s-curr">Currency</label>
+              <select
+                id="s-curr"
+                className="form-select mono"
+                value={srvCurrency}
+                onChange={(e) => setSrvCurrency(e.target.value)}
+              >
+                {MAJOR_CURRENCIES.map((curr) => (
+                  <option key={curr.code} value={curr.code}>
+                    {curr.code} ({curr.symbol})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="s-price">Base Price</label>
               <input id="s-price" type="number" min={0} step="0.01" className="form-input mono" value={srvPrice} onChange={(e) => setSrvPrice(Number(e.target.value))} />
             </div>
             <div className="form-group">
@@ -669,7 +693,7 @@ export const AdminSettingsAndAuditPage: React.FC = () => {
           </label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
             <button type="button" className="btn btn-secondary" onClick={() => setSrvOpen(false)}>Cancel</button>
-            <button type="submit" className="btn btn-primary">Save Service</button>
+            <button type="submit" className="btn btn-primary">Save Service ({srvCurrency})</button>
           </div>
         </form>
       </Modal>
