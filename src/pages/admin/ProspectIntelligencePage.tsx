@@ -98,6 +98,10 @@ export const ProspectIntelligencePage: React.FC<{ onNavigate: (route: string) =>
   const [fSourceUrl, setFSourceUrl] = useState('');
   const [fWeight, setFWeight] = useState(3);
 
+  // Promotion to verified modal
+  const [promotingFinding, setPromotingFinding] = useState<ResearchFinding | null>(null);
+  const [promotionSourceUrl, setPromotionSourceUrl] = useState('');
+
   const [prepBriefOpen, setPrepBriefOpen] = useState(false);
 
   const loadProspects = useCallback(async () => {
@@ -268,23 +272,41 @@ export const ProspectIntelligencePage: React.FC<{ onNavigate: (route: string) =>
     }
   };
 
-  const handleValidateFinding = async (
-    finding: ResearchFinding,
-    status: 'HUMAN_VALIDATED' | 'DISPUTED',
-    promote = false
-  ) => {
+  // Validates a finding WITHOUT altering evidence_tier (preserves provenance)
+  const handleValidateFindingOnly = async (finding: ResearchFinding, status: 'HUMAN_VALIDATED' | 'DISPUTED') => {
     try {
       await api.validateFinding({
         finding_id: finding.finding_id,
         validation_status: status,
-        promote_to_verified: promote,
-        source_url: finding.source_url || detail?.prospect.website_url,
+        promote_to_verified: false,
+        source_url: finding.source_url,
       });
       toast.success(`Finding marked ${status}.`);
       await loadProspects();
       if (detail) await loadDetail(detail.prospect.prospect_id);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Validation failed.');
+    }
+  };
+
+  // Explicit Promotion to VERIFIED with verified source_url
+  const handlePromoteToVerifiedSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!promotingFinding) return;
+    try {
+      await api.validateFinding({
+        finding_id: promotingFinding.finding_id,
+        validation_status: 'HUMAN_VALIDATED',
+        promote_to_verified: true,
+        source_url: promotionSourceUrl,
+      });
+      toast.success(`Finding promoted to VERIFIED with cited source.`);
+      setPromotingFinding(null);
+      setPromotionSourceUrl('');
+      await loadProspects();
+      if (detail) await loadDetail(detail.prospect.prospect_id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Promotion failed.');
     }
   };
 
@@ -574,16 +596,30 @@ export const ProspectIntelligencePage: React.FC<{ onNavigate: (route: string) =>
                             <button
                               type="button"
                               className="btn btn-success btn-sm"
-                              onClick={() => void handleValidateFinding(f, 'HUMAN_VALIDATED', f.evidence_tier !== 'VERIFIED')}
+                              title="Confirm finding without changing evidence tier"
+                              onClick={() => void handleValidateFindingOnly(f, 'HUMAN_VALIDATED')}
                             >
                               <CheckCircle2 size={13} /> Validate
+                            </button>
+                          )}
+                          {f.evidence_tier !== 'VERIFIED' && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              title="Promote to VERIFIED by citing source URL"
+                              onClick={() => {
+                                setPromotingFinding(f);
+                                setPromotionSourceUrl(f.source_url || detail?.prospect.website_url || '');
+                              }}
+                            >
+                              Promote to Verified
                             </button>
                           )}
                           {f.validation_status !== 'DISPUTED' && (
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
-                              onClick={() => void handleValidateFinding(f, 'DISPUTED', false)}
+                              onClick={() => void handleValidateFindingOnly(f, 'DISPUTED')}
                             >
                               <XCircle size={13} /> Dispute
                             </button>
@@ -611,6 +647,41 @@ export const ProspectIntelligencePage: React.FC<{ onNavigate: (route: string) =>
           </div>
         </div>
       )}
+
+      {/* Promotion to Verified Modal */}
+      <Modal
+        open={Boolean(promotingFinding)}
+        onClose={() => setPromotingFinding(null)}
+        title="Promote Finding to VERIFIED"
+      >
+        {promotingFinding && (
+          <form onSubmit={handlePromoteToVerifiedSubmit}>
+            <p className="text-sm">
+              Promoting <strong>{promotingFinding.title}</strong> to <EvidenceBadge tier="VERIFIED" /> requires an exact, public source URL demonstrating the fact.
+            </p>
+            <div className="form-group">
+              <label className="form-label" htmlFor="promo-url">Corroborating Source URL *</label>
+              <input
+                id="promo-url"
+                type="url"
+                className="form-input"
+                required
+                value={promotionSourceUrl}
+                onChange={(e) => setPromotionSourceUrl(e.target.value)}
+                placeholder="https://..."
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setPromotingFinding(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary">
+                Confirm &amp; Promote
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* OSM Free Discovery Modal */}
       <Modal open={osmOpen} onClose={() => setOsmOpen(false)} title="Discover Businesses (Free OpenStreetMap)">
